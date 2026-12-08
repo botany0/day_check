@@ -8,9 +8,9 @@
  * [MITM]
  * hostname = bff.app.ikea.cn
  * [rewrite_local]
- * ^https:\/\/bff\.app\.ikea\.cn\/.* url script-request-header https://raw.githubusercontent.com/你的仓库/ikea.js
+ * ^https:\/\/bff\.app\.ikea\.cn\/.* url script-request-header https://你的脚本地址/ikea.js
  * [task_local]
- * 17 7 * * * https://raw.githubusercontent.com/你的仓库/ikea.js, tag=宜家签到, img-url=https://www.ikea.com/favicon.ico, enabled=true
+ * 17 7 * * * https://你的脚本地址/ikea.js, tag=宜家签到, img-url=https://www.ikea.com/favicon.ico, enabled=true
  */
 
 const $ = new Env('宜家签到');
@@ -64,14 +64,20 @@ async function main() {
 function GetCookie() {
     const headers = $request.headers || {};
     const auth = headers["Authorization"] || headers["authorization"];
-    if (auth && auth.toLowerCase().startsWith("bearer ")) {
-        const token = auth.replace(/^Bearer\s+/i, "").trim();
-        if (token && token.length > 20) {
-            $.setdata(token, TOKEN_KEY);
-            $.msg($.name, "", "✅ Token 获取成功");
-            $.log("Token 已保存");
-        }
+    if (!auth || !auth.toLowerCase().startsWith("bearer ")) return;
+
+    const newToken = auth.replace(/^Bearer\s+/i, "").trim();
+    if (!newToken || newToken.length < 20) return;
+
+    const oldToken = $.getdata(TOKEN_KEY);
+    if (oldToken === newToken) {
+        // Token 没变，静默跳过，不再推送通知
+        return;
     }
+
+    $.setdata(newToken, TOKEN_KEY);
+    $.msg($.name, "", "✅ Token 获取成功");
+    $.log("Token 已更新并保存");
 }
 
 function getPartyUid(token) {
@@ -185,5 +191,12 @@ function Env(name) {
     this.isMute = false;
     this.logSeparator = "\n";
     this.startTime = new Date().getTime();
-    Object.assign(this, { getdata: (key) => $prefs.valueForKey(key), setdata: (val, key) => $prefs.setValueForKey(val, key), msg: (title, subt, desc) => $notify(title, subt, desc), log: (msg) => console.log(msg), logErr: (e) => console.log(e), done: (val = {}) => $done(val) });
+    Object.assign(this, {
+        getdata: (key) => $prefs.valueForKey(key),
+        setdata: (val, key) => $prefs.setValueForKey(val, key),
+        msg: (title, subt, desc) => $notify(title, subt, desc),
+        log: (msg) => console.log(msg),
+        logErr: (e) => console.log(e),
+        done: (val = {}) => $done(val)
+    });
 }
